@@ -3,7 +3,7 @@
 // Skor per modul dihitung dari jawaban; ambang tuntas 60.
 // AD08-04: focus trap, Escape, dan pengembalian fokus ke tombol pemicu.
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { kuisPerModul } from '../data/chemData';
 import type { SoalKuis } from '../data/chemData';
 import {
@@ -62,13 +62,31 @@ interface QuizGabunganProps {
 type Fase = 'mulai' | 'mengerjakan' | 'hasil';
 type StatusSimpan = 'belum' | 'tersimpan' | 'gagal' | 'rusak';
 
+function muatDataAwalEvaluasi() {
+  const bacaDraf = getDraft(ACTIVITY_KEY);
+  if (bacaDraf.status === 'rusak') {
+    return { rusak: true, draf: null, hasilTerakhir: null };
+  }
+  const bacaHasil = getRecordsByActivity(ACTIVITY_KEY);
+  if (bacaHasil.status === 'rusak') {
+    return { rusak: true, draf: null, hasilTerakhir: null };
+  }
+  const diagnostik = bacaHasil.data.filter((r) => r.kind === 'diagnostic');
+  return {
+    rusak: false,
+    draf: bacaDraf.data,
+    hasilTerakhir: diagnostik[0] ?? null,
+  };
+}
+
 export function QuizGabungan({ onSelesai }: QuizGabunganProps) {
+  const [dataAwal] = useState(muatDataAwalEvaluasi);
   const [fase, setFase] = useState<Fase>('mulai');
-  const [draf, setDraf] = useState<Draft | null>(null);
+  const [draf, setDraf] = useState<Draft | null>(() => dataAwal.draf);
   const [nomorAktif, setNomorAktif] = useState(0);
   const [statusDraf, setStatusDraf] = useState<StatusSimpan>('belum');
-  const [penyimpananRusak, setPenyimpananRusak] = useState(false);
-  const [hasilTerakhir, setHasilTerakhir] = useState<QuizRecord | null>(null);
+  const [penyimpananRusak] = useState(() => dataAwal.rusak);
+  const [hasilTerakhir, setHasilTerakhir] = useState<QuizRecord | null>(() => dataAwal.hasilTerakhir);
   const [hasil, setHasil] = useState<QuizRecord | null>(null);
   const [hasilTersimpan, setHasilTersimpan] = useState<StatusSimpan>('belum');
   const [tampilBelumDijawab, setTampilBelumDijawab] = useState(false);
@@ -78,23 +96,6 @@ export function QuizGabungan({ onSelesai }: QuizGabunganProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const tombolPemicuRef = useRef<HTMLButtonElement | null>(null);
   const pernahMengerjakanRef = useRef(false);
-
-  // Baca draf dan hasil terakhir saat dibuka (termasuk setelah refresh)
-  useEffect(() => {
-    const bacaDraf = getDraft(ACTIVITY_KEY);
-    if (bacaDraf.status === 'rusak') {
-      setPenyimpananRusak(true);
-      return;
-    }
-    setDraf(bacaDraf.data);
-    const bacaHasil = getRecordsByActivity(ACTIVITY_KEY);
-    if (bacaHasil.status === 'rusak') {
-      setPenyimpananRusak(true);
-      return;
-    }
-    const diagnostik = bacaHasil.data.filter((r) => r.kind === 'diagnostic');
-    setHasilTerakhir(diagnostik[0] ?? null);
-  }, []);
 
   // Saat mengerjakan: kunci scroll, fokus ke judul, sembunyikan area belakang
   useEffect(() => {
@@ -228,7 +229,7 @@ export function QuizGabungan({ onSelesai }: QuizGabunganProps) {
     setFase('mengerjakan');
   }
 
-  function pilihJawaban(soalId: string, opsiId: string) {
+  const handlePilihJawaban = useCallback((soalId: string, opsiId: string) => {
     if (!draf) return;
     const drafBaru: Draft = {
       ...draf,
@@ -237,7 +238,7 @@ export function QuizGabungan({ onSelesai }: QuizGabunganProps) {
     };
     setDraf(drafBaru);
     simpanDraf(drafBaru);
-  }
+  }, [draf]);
 
   function simpanHasil(record: QuizRecord) {
     const r = saveRecord(record);
@@ -536,7 +537,7 @@ export function QuizGabungan({ onSelesai }: QuizGabunganProps) {
                     name={`soal-${soal.id}`}
                     value={opsi.id}
                     checked={dipilih}
-                    onChange={() => pilihJawaban(soal.id, opsi.id)}
+                    onChange={() => handlePilihJawaban(soal.id, opsi.id)}
                   />
                   <span className="qz-key">{opsi.id}</span>
                   <span className="qz-option-text">{opsi.teks}</span>

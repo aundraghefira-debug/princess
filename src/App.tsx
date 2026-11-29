@@ -34,6 +34,8 @@ const OPSI_RESET: { jenis: ResetJenis; label: string }[] = [
   { jenis: 'riwayat', label: '🗑️ Hapus riwayat hasil kuis' },
 ];
 
+const TAHUN_SEKARANG = new Date().getFullYear();
+
 function App() {
   const [userState, setUserState] = useState<ChemiVerseState>(loadUserState);
   const [halaman, setHalaman] = useState<Halaman>('beranda');
@@ -275,7 +277,7 @@ function App() {
               <span>🔒 Zero-Login LocalStorage: Privasi belajar 100% di peramban Anda.</span>
             </div>
             <div className="footer-copyright">
-              © {new Date().getFullYear()} ChemiVerse Interactive Lab. Hak Cipta Dilindungi.
+              © {TAHUN_SEKARANG} ChemiVerse Interactive Lab. Hak Cipta Dilindungi.
             </div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import type { ParameterTitrasi } from '../../utils/titrationEngine';
 import { buatKurva } from '../../utils/titrationEngine';
 import type { Indikator } from '../../data/chemData';
@@ -43,15 +43,21 @@ export const TitrationChart: React.FC<TitrationChartProps> = ({
   // Konversi data ke koordinat SVG
   // X: 0 -> volumeMaks mL
   // Y: 0 -> 14 pH
-  const getX = (volume: number) => {
-    const clampedV = Math.max(0, Math.min(volumeMaks, volume));
-    return padding.left + (clampedV / volumeMaks) * plotWidth;
-  };
+  const getX = useCallback(
+    (volume: number) => {
+      const clampedV = Math.max(0, Math.min(volumeMaks, volume));
+      return padding.left + (clampedV / volumeMaks) * plotWidth;
+    },
+    [volumeMaks, plotWidth, padding.left]
+  );
 
-  const getY = (ph: number) => {
-    const clampedPH = Math.max(0, Math.min(14, ph));
-    return padding.top + ((14 - clampedPH) / 14) * plotHeight;
-  };
+  const getY = useCallback(
+    (ph: number) => {
+      const clampedPH = Math.max(0, Math.min(14, ph));
+      return padding.top + ((14 - clampedPH) / 14) * plotHeight;
+    },
+    [plotHeight, padding.top]
+  );
 
   // Buat kurva teoretis dengan useMemo agar tidak dihitung ulang setiap render
   const titikKurva = useMemo(() => {
@@ -66,7 +72,7 @@ export const TitrationChart: React.FC<TitrationChartProps> = ({
       const y = getY(pt.pH);
       return idx === 0 ? `M ${x.toFixed(1)} ${y.toFixed(1)}` : `${acc} L ${x.toFixed(1)} ${y.toFixed(1)}`;
     }, '');
-  }, [titikKurva, volumeMaks, plotWidth, plotHeight]);
+  }, [titikKurva, getX, getY]);
 
   // Koordinat Titik Ekuivalen
   const xTE = getX(volumeEkuivalen);

@@ -48,7 +48,7 @@ function formatWaktu(isoString: string): string {
 const AkunPage = ({ onNavigate }: AkunPageProps) => {
   const [tampilan, setTampilan] = useState<Tampilan>('masuk');
   const [akses, setAkses] = useState<AksesAkun | null>(null);
-  const [memuat, setMemuat] = useState(true);
+  const [memuat, setMemuat] = useState(() => cloudTersedia());
   const [proses, setProses] = useState(false);
   const [galat, setGalat] = useState('');
   const [info, setInfo] = useState('');
@@ -98,7 +98,6 @@ const AkunPage = ({ onNavigate }: AkunPageProps) => {
 
   useEffect(() => {
     if (!cloudAda) {
-      setMemuat(false);
       return;
     }
     const berhenti = pantauLogin(async (user) => {

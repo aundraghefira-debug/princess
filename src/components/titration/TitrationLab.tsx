@@ -32,6 +32,43 @@ export interface TitrationLabProps {
   className?: string;
 }
 
+function catatTitikAwal(
+  preset: PresetTitrasi,
+  konsTitrat: number,
+  volTitrat: number,
+  indikator: Indikator,
+  initialVol: number
+): TitikPengamatan[] {
+  const zatTitrat = daftarZat.find((z) => z.id === preset.idTitrat);
+  const zatTitran = daftarZat.find((z) => z.id === preset.idTitran);
+  const vTitran = Math.max(0, Math.min(50, initialVol));
+  const param: ParameterTitrasi = {
+    jenis: preset.jenis,
+    konsentrasiTitrat: konsTitrat,
+    volumeTitrat: volTitrat,
+    valensiTitrat: zatTitrat?.valensi || 1,
+    konsentrasiTitran: preset.konsentrasiTitran,
+    valensiTitran: zatTitran?.valensi || 1,
+    volumeTitran: vTitran,
+    ka: zatTitrat?.ka,
+  };
+  const vEkuivalen = hitungVolumeEkuivalen(param);
+  const ph = hitungPHTitrasi(param);
+  const warna = warnaIndikator(ph, indikator);
+  const waktu = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return [
+    {
+      id: 'titik-awal',
+      volume: vTitran,
+      pH: ph,
+      warna,
+      keterangan: vTitran === 0 ? 'Kondisi Awal' : 'Posisi Awal Checkpoint',
+      waktu,
+      isTE: Math.abs(vTitran - vEkuivalen) <= 0.05,
+    },
+  ];
+}
+
 export const TitrationLab: React.FC<TitrationLabProps> = ({
   onTitikEkuivalenTercapai,
   initialVolumeTitran = 0,
@@ -53,7 +90,15 @@ export const TitrationLab: React.FC<TitrationLabProps> = ({
   const [sedangMenetesAnimasi, setSedangMenetesAnimasi] = useState<boolean>(false);
 
   // 3. STATE TABEL DATA PENGAMATAN
-  const [dataPengamatan, setDataPengamatan] = useState<TitikPengamatan[]>([]);
+  const [dataPengamatan, setDataPengamatan] = useState<TitikPengamatan[]>(() =>
+    catatTitikAwal(
+      daftarPresetTitrasi[0],
+      0.1,
+      20,
+      daftarIndikator.find((ind) => ind.id === 'fenolftalein') || daftarIndikator[3],
+      initialVolumeTitran
+    )
+  );
 
   // Ref untuk mendeteksi perubahan volumeTitran dan memanggil checkpoint
   const isFirstMount = useRef(true);
@@ -193,24 +238,6 @@ export const TitrationLab: React.FC<TitrationLabProps> = ({
       onTitikEkuivalenTercapai(volumeEkuivalen, phSekarang);
     }
   }, [volumeTitran, volumeEkuivalen, phSekarang, onTitikEkuivalenTercapai]);
-
-  // Otomatis catat titik awal saat pertama kali dimuat
-  useEffect(() => {
-    if (dataPengamatan.length === 0) {
-      const waktu = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      setDataPengamatan([
-        {
-          id: 'titik-awal',
-          volume: volumeTitran,
-          pH: phSekarang,
-          warna: warnaLarutan,
-          keterangan: volumeTitran === 0 ? 'Kondisi Awal' : 'Posisi Awal Checkpoint',
-          waktu,
-          isTE: Math.abs(volumeTitran - volumeEkuivalen) <= 0.05,
-        },
-      ]);
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Handler Catat Titik Manual ke Tabel
   const handleCatatTitikManual = useCallback(() => {

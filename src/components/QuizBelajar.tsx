@@ -3,7 +3,7 @@
 // Umpan balik langsung per soal + tautan ke sub-materi. Materi boleh dibuka.
 // Draf dan riwayat terpisah dari Mode Evaluasi (activityId: kuis-belajar).
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { kuisPerModul } from '../data/chemData';
 import type { SoalKuis } from '../data/chemData';
 import {
@@ -61,35 +61,36 @@ interface QuizBelajarProps {
 type Fase = 'mulai' | 'mengerjakan' | 'hasil';
 type StatusSimpan = 'belum' | 'tersimpan' | 'gagal' | 'rusak';
 
+function muatDataAwalBelajar() {
+  const bacaDraf = getDraft(ACTIVITY_KEY);
+  if (bacaDraf.status === 'rusak') {
+    return { rusak: true, draf: null, hasilTerakhir: null };
+  }
+  const bacaHasil = getRecordsByActivity(ACTIVITY_KEY);
+  if (bacaHasil.status === 'rusak') {
+    return { rusak: true, draf: null, hasilTerakhir: null };
+  }
+  const latihan = bacaHasil.data.filter((r) => r.kind === 'practice');
+  return {
+    rusak: false,
+    draf: bacaDraf.data,
+    hasilTerakhir: latihan[0] ?? null,
+  };
+}
+
 export function QuizBelajar({ onBukaMateri }: QuizBelajarProps) {
+  const [dataAwal] = useState(muatDataAwalBelajar);
   const [fase, setFase] = useState<Fase>('mulai');
-  const [draf, setDraf] = useState<Draft | null>(null);
+  const [draf, setDraf] = useState<Draft | null>(() => dataAwal.draf);
   const [nomorAktif, setNomorAktif] = useState(0);
   // Pilihan yang sedang ditandai siswa, sebelum tombol "Periksa jawaban" ditekan
   const [pilihanSementara, setPilihanSementara] = useState<Record<string, string>>({});
   const [peringatanPilih, setPeringatanPilih] = useState(false);
   const [statusDraf, setStatusDraf] = useState<StatusSimpan>('belum');
-  const [penyimpananRusak, setPenyimpananRusak] = useState(false);
-  const [hasilTerakhir, setHasilTerakhir] = useState<QuizRecord | null>(null);
+  const [penyimpananRusak] = useState(() => dataAwal.rusak);
+  const [hasilTerakhir, setHasilTerakhir] = useState<QuizRecord | null>(() => dataAwal.hasilTerakhir);
   const [hasil, setHasil] = useState<QuizRecord | null>(null);
   const [hasilTersimpan, setHasilTersimpan] = useState<StatusSimpan>('belum');
-
-  // Baca draf dan hasil terakhir saat dibuka (termasuk setelah refresh)
-  useEffect(() => {
-    const bacaDraf = getDraft(ACTIVITY_KEY);
-    if (bacaDraf.status === 'rusak') {
-      setPenyimpananRusak(true);
-      return;
-    }
-    setDraf(bacaDraf.data);
-    const bacaHasil = getRecordsByActivity(ACTIVITY_KEY);
-    if (bacaHasil.status === 'rusak') {
-      setPenyimpananRusak(true);
-      return;
-    }
-    const latihan = bacaHasil.data.filter((r) => r.kind === 'practice');
-    setHasilTerakhir(latihan[0] ?? null);
-  }, []);
 
   const soalList = SOAL_LIST;
   const jawabanDiperiksa = draf?.answers ?? {};
